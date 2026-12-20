@@ -106,6 +106,16 @@ Accepted on every create, and on `update_request`.
 On the console the labels differ: it prints `consequence` as `if ignored:`
 and does not print `prohibitions` at all.
 
+## Declared class
+
+`decision_class` is optional on `ask_question`, `request_approval` and
+`request_feedback`, and defaults to `null` when absent. It declares the kind
+of decision the card asks: `reversible`, `irreversible` or `authority`. Only
+`irreversible` or `authority` lets a card hold a blocked stop; a reversible
+fork goes to the Plannotator Inbox. `notify_user` and `update_request` refuse
+the field with `unknown parameter`, and the phone card's rendering does not
+change.
+
 ## Provenance
 
 Optional on `ask_question`, `request_approval`, `request_feedback` and

@@ -577,6 +577,126 @@ class TestMcpLifecycle(unittest.TestCase):
         )
         self.assertEqual(cancelled["status"], "cancelled")
 
+    def test_decision_class_is_stored_and_served(self) -> None:
+        created: list[tuple[dict, str]] = []
+        for tool in ("ask_question", "request_approval", "request_feedback"):
+            for value in ("reversible", "irreversible", "authority"):
+                external_id = f"class-{tool}-{value}"
+                args: dict[str, object] = {
+                    ("question" if tool == "ask_question" else "title"): "Ship the cut?",
+                    "external_id": external_id,
+                    "decision_class": value,
+                }
+                ack = self.inbox.call_tool(tool, args, bearer=BEARER)
+                self.assertEqual(ack["decision_class"], value)
+                rid = ack["request_id"]
+                by_id = self.inbox.call_tool("get_response", {"request_id": rid})
+                by_external = self.inbox.call_tool(
+                    "get_response", {"external_id": external_id}
+                )
+                self.assertEqual(by_id["decision_class"], value)
+                self.assertEqual(by_external["decision_class"], value)
+                created.append((ack, value))
+        pending = {
+            item["request_id"]: item
+            for item in self.inbox.call_tool("list_pending", {})
+        }
+        restarted = self._new_inbox()
+        for ack, value in created:
+            self.assertEqual(pending[ack["request_id"]]["decision_class"], value)
+            reread = restarted.call_tool(
+                "get_response", {"request_id": ack["request_id"]}
+            )
+            self.assertEqual(reread["decision_class"], value)
+
+    def test_decision_class_absent_is_served_null(self) -> None:
+        ack = self._ask(external_id="class-absent")
+        self.assertIsNone(ack["decision_class"])
+        rid = ack["request_id"]
+        by_id = self.inbox.call_tool("get_response", {"request_id": rid})
+        self.assertIsNone(by_id["decision_class"])
+        pending = self.inbox.call_tool("list_pending", {})
+        self.assertEqual([item["decision_class"] for item in pending], [None])
+        restarted = self._new_inbox()
+        reread = restarted.call_tool("get_response", {"request_id": rid})
+        self.assertIsNone(reread["decision_class"])
+
+    def test_decision_class_invalid_creates_nothing(self) -> None:
+        self.assertEqual(self.inbox.call_tool("list_pending", {}), [])
+        self.assertEqual(len(self.notifier.sent), 0)
+        for tool in ("ask_question", "request_approval", "request_feedback"):
+            for index, value in enumerate(("bogus", "", 1, ["irreversible"])):
+                args: dict[str, object] = {
+                    ("question" if tool == "ask_question" else "title"): "Ship?",
+                    "external_id": f"bad-{tool}-{index}",
+                    "decision_class": value,
+                }
+                with self.subTest(tool=tool, value=value):
+                    with self.assertRaisesRegex(InboxError, "decision_class is invalid"):
+                        self.inbox.call_tool(tool, args, bearer=BEARER)
+        self.assertEqual(self.inbox.call_tool("list_pending", {}), [])
+        self.assertEqual(len(self.notifier.sent), 0)
+        explicit_null = self.inbox.call_tool(
+            "ask_question",
+            {"question": "Ship?", "external_id": "class-null", "decision_class": None},
+            bearer=BEARER,
+        )
+        self.assertIsNone(explicit_null["decision_class"])
+
+    def test_duplicate_create_serves_the_stored_class(self) -> None:
+        first = self._ask(external_id="class-dup", decision_class="irreversible")
+        again = self._ask(external_id="class-dup", decision_class="reversible")
+        self.assertTrue(again["duplicate"])
+        self.assertEqual(again["request_id"], first["request_id"])
+        self.assertEqual(again["decision_class"], "irreversible")
+        stored = self.inbox.call_tool("get_response", {"request_id": first["request_id"]})
+        self.assertEqual(stored["decision_class"], "irreversible")
+        self.assertEqual(len(self.notifier.sent), 1)
+
+    def test_notify_and_update_refuse_decision_class(self) -> None:
+        with self.assertRaisesRegex(InboxError, "unknown parameter"):
+            self.inbox.call_tool(
+                "notify_user",
+                {
+                    "title": "Status",
+                    "external_id": "notify-class",
+                    "decision_class": "reversible",
+                },
+                bearer=BEARER,
+            )
+        created = self._ask(external_id="class-update")
+        with self.assertRaisesRegex(InboxError, "unknown parameter"):
+            self.inbox.call_tool(
+                "update_request",
+                {
+                    "request_id": created["request_id"],
+                    "expected_version": created["version"],
+                    "decision_class": "irreversible",
+                },
+            )
+        self.assertEqual(len(self.notifier.sent), 1)
+
+    def test_phone_payload_and_render_ignore_decision_class(self) -> None:
+        from paraphe.adapters.telegram import render_card
+
+        declared = self._ask(external_id="class-phone-declared", decision_class="irreversible")
+        plain = self._ask(external_id="class-phone-plain")
+        self.assertEqual(len(self.notifier.sent), 2)
+        first, second = self.notifier.sent
+        expected_keys = {
+            "request_id", "version", "kind", "title", "details", "choices",
+            "choice_notes", "recommendation", "consequence", "prohibitions",
+            "links", "agent_name", "risk", "expires_at", "runtime", "repo",
+            "worktree", "ticket",
+        }
+        for payload in (first, second):
+            self.assertEqual(set(payload), expected_keys)
+            self.assertNotIn("decision_class", payload)
+        self.assertEqual(first["request_id"], declared["request_id"])
+        self.assertEqual(second["request_id"], plain["request_id"])
+        swapped = dict(second, request_id=first["request_id"])
+        self.assertEqual(render_card(first), render_card(swapped))
+
     def test_http_tools_list_exposes_inventory_schemas(self) -> None:
         handle = self.inbox.serve(host="127.0.0.1", port=0)
         self.addCleanup(handle.close)

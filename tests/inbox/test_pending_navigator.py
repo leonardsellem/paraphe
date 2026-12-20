@@ -449,6 +449,7 @@ class TestPendingOrder(NavigatorCase):
                 "kind",
                 "pending",
                 "created_at",
+                "decision_class",
             },
         )
         self.assertEqual(self.inbox.call_tool("list_unprocessed", {}), [])

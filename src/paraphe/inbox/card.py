@@ -25,6 +25,7 @@ class Card:
     prohibitions: list[str] = field(default_factory=list)
     risk: str = "medium"
     priority: str = "normal"
+    decision_class: str | None = None
     project: str | None = None
     source_thread: str | None = None
     runtime: str | None = None

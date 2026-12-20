@@ -23,6 +23,7 @@ ENVELOPE_KEYS = {
     "kind",
     "pending",
     "created_at",
+    "decision_class",
 }
 
 
@@ -231,7 +232,7 @@ class TestResponseIdentity(unittest.TestCase):
             self.assertEqual(
                 set(ack),
                 {"request_id", "version", "duplicate", "pending", "status", "kind",
-                 "read_with", "copy_notes"},
+                 "read_with", "copy_notes", "decision_class"},
             )
             reread = inbox.call_tool("get_response", {"request_id": rid})
             self.assertEqual(reread["created_at"], 1_700_000_000.25)
@@ -320,7 +321,7 @@ class TestResponseIdentity(unittest.TestCase):
         self.assertEqual(
             set(first),
             {"request_id", "version", "duplicate", "pending", "status", "kind",
-             "read_with", "copy_notes"},
+             "read_with", "copy_notes", "decision_class"},
         )
         pending_first = {
             "request_id": first["request_id"],
@@ -335,6 +336,7 @@ class TestResponseIdentity(unittest.TestCase):
             "kind": "question",
             "pending": True,
             "created_at": 1_700_000_000.0,
+            "decision_class": None,
         }
         pending_second = {
             "request_id": second["request_id"],
@@ -349,6 +351,7 @@ class TestResponseIdentity(unittest.TestCase):
             "kind": "question",
             "pending": True,
             "created_at": 1_700_000_000.0,
+            "decision_class": None,
         }
 
         by_id = self.inbox.call_tool("get_response", {"request_id": first["request_id"]})
@@ -388,6 +391,7 @@ class TestResponseIdentity(unittest.TestCase):
             "kind": "approval",
             "pending": False,
             "created_at": 1_700_000_000.0,
+            "decision_class": None,
         }
         reported_approval = dict(answered_approval, execution_status="completed")
         processed_approval = dict(
@@ -407,6 +411,7 @@ class TestResponseIdentity(unittest.TestCase):
             "kind": "question",
             "pending": False,
             "created_at": 1_700_000_000.0,
+            "decision_class": None,
         }
         answered_first = {
             "request_id": first["request_id"],
@@ -426,6 +431,7 @@ class TestResponseIdentity(unittest.TestCase):
             "kind": "question",
             "pending": False,
             "created_at": 1_700_000_000.0,
+            "decision_class": None,
         }
         processed_first = dict(
             answered_first, status="acknowledged", processed_at=stamp
@@ -443,6 +449,7 @@ class TestResponseIdentity(unittest.TestCase):
             "kind": "question",
             "pending": False,
             "created_at": 1_700_000_000.0,
+            "decision_class": None,
         }
         self.assertEqual(
             self.inbox.claim(

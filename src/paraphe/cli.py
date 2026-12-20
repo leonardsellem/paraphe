@@ -38,6 +38,7 @@ paraphe ask QUESTION [options]      create a card and print the request id
   --context TEXT      extra context for the owner
   --choice TEXT       one choice (repeatable, up to 4)
   --external-id ID    the caller's stable key (default: generated)
+  --class VALUE       decision_class: reversible, irreversible or authority
   --agent-name NAME   which agent asks
   --url URL           service endpoint (default: PARAPHE_MCP_URL, then
                       http://PARAPHE_MCP_HOST:PARAPHE_MCP_PORT/mcp)
@@ -137,6 +138,7 @@ def ask(
     context: str | None = None,
     choices: list[str] | None = None,
     external_id: str | None = None,
+    decision_class: str | None = None,
     agent_name: str | None = None,
     url: str | None = None,
     out: TextIO | None = None,
@@ -159,6 +161,8 @@ def ask(
         arguments["context"] = context
     if choices:
         arguments["choices"] = choices
+    if decision_class:
+        arguments["decision_class"] = decision_class
     if agent_name:
         arguments["agent_name"] = agent_name
     try:
@@ -263,7 +267,7 @@ def main(argv: list[str]) -> int:
         if command == "ask":
             options, positionals = _parse_options(
                 rest,
-                {"context", "external-id", "agent-name", "url"},
+                {"context", "external-id", "agent-name", "class", "url"},
                 {"choice"},
             )
             if len(positionals) != 1:
@@ -273,6 +277,7 @@ def main(argv: list[str]) -> int:
                 context=(options.get("context") or [None])[0],
                 choices=options.get("choice"),
                 external_id=(options.get("external-id") or [None])[0],
+                decision_class=(options.get("class") or [None])[0],
                 agent_name=(options.get("agent-name") or [None])[0],
                 url=(options.get("url") or [None])[0],
             )
