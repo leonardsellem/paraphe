@@ -111,6 +111,8 @@ UPDATE_FIELDS = frozenset(
 )
 RISK_VALUES = frozenset({"low", "medium", "high", "critical"})
 PRIORITY_VALUES = frozenset({"low", "normal", "high", "urgent"})
+DECISION_CLASSES = frozenset({"reversible", "irreversible", "authority"})
+DECISION_CLASS_FIELDS = frozenset({"decision_class"})
 REPORT_OUTCOMES = frozenset({"accepted", "rejected", "completed", "failed"})
 CANCEL_REASONS = frozenset({"cancelled", "resolved_elsewhere"})
 RESULT_OUTCOMES = frozenset({"success", "failure", "partial"})
@@ -162,6 +164,8 @@ def _field_schema(name: str) -> dict[str, Any]:
         return {"type": "string", "enum": sorted(RISK_VALUES)}
     if name == "priority":
         return {"type": "string", "enum": sorted(PRIORITY_VALUES)}
+    if name == "decision_class":
+        return {"type": "string", "enum": sorted(DECISION_CLASSES)}
     if name == "outcome":
         return {"type": "string", "enum": sorted(REPORT_OUTCOMES)}
     if name == "reason":
@@ -197,8 +201,8 @@ def _schema(fields: set[str] | frozenset[str], required: list[str] | None = None
 
 TOOL_SCHEMAS = {
     "how_to_use": _schema(set()),
-    "ask_question": _schema(ASK_ONLY | SHARED_CREATE | PROVENANCE, ["question"]),
-    "request_approval": _schema(APPROVAL_ONLY | SHARED_CREATE | PROVENANCE, ["title"]),
+    "ask_question": _schema(ASK_ONLY | SHARED_CREATE | PROVENANCE | DECISION_CLASS_FIELDS, ["question"]),
+    "request_approval": _schema(APPROVAL_ONLY | SHARED_CREATE | PROVENANCE | DECISION_CLASS_FIELDS, ["title"]),
     "get_response": {
         **_schema({"request_id", "external_id", "wait_seconds"}),
         "oneOf": [{"required": ["request_id"]}, {"required": ["external_id"]}],
@@ -210,7 +214,7 @@ TOOL_SCHEMAS = {
     "update_request": _schema(UPDATE_FIELDS, ["request_id", "expected_version"]),
     "cancel_request": _schema({"request_id", "reason"}, ["request_id"]),
     "notify_user": _schema(NOTIFY_FIELDS | SHARED_CREATE, ["title"]),
-    "request_feedback": _schema(FEEDBACK_ONLY | SHARED_CREATE | PROVENANCE, ["title"]),
+    "request_feedback": _schema(FEEDBACK_ONLY | SHARED_CREATE | PROVENANCE | DECISION_CLASS_FIELDS, ["title"]),
 }
 
 # The served text: what a client that reads only `tools/list` learns. The
@@ -229,6 +233,11 @@ COPY_NOTES_LINE = (
     "A create or update returns copy_notes: an empty list means the copy "
     "passed; otherwise fix the wording on your next card."
 )
+DECISION_CLASS_RULE = (
+    "Declare decision_class (reversible, irreversible or authority): only "
+    "irreversible or authority lets a card hold a blocked stop; a reversible "
+    "fork goes to the Plannotator Inbox."
+)
 TOOL_DESCRIPTIONS = {
     "how_to_use": (
         "Read this first: the card lifecycle, the credential boundary and the "
@@ -245,7 +254,7 @@ TOOL_DESCRIPTIONS = {
         "wait_seconds (0-60) covers only this call: a 60 s read is not a "
         "return path. Pass "
         "runtime/repo/worktree/ticket (optional) so the card shows where "
-        "the ask comes from. " + CARD_COPY_RULE
+        "the ask comes from. " + CARD_COPY_RULE + " " + DECISION_CLASS_RULE
     ),
     "request_approval": (
         "Ask the owner to approve. Compose it purpose first — why the "
@@ -257,7 +266,8 @@ TOOL_DESCRIPTIONS = {
         "notify=true) before ending it; get_response reads it, and "
         "wait_seconds (0-60) covers only this call: a 60 s read is not a "
         "return path. Pass runtime/repo/worktree/ticket "
-        "(optional) so the card shows where the ask comes from. " + CARD_COPY_RULE
+        "(optional) so the card shows where the ask comes from. "
+        + CARD_COPY_RULE + " " + DECISION_CLASS_RULE
     ),
     "get_response": (
         "Read a card using exactly one of request_id or external_id (lost-create-ACK recovery). "
@@ -292,7 +302,8 @@ TOOL_DESCRIPTIONS = {
         "Ask the owner for feedback; a create like the other asking tools. "
         "Purpose first — why the feedback is needed before the detail — "
         "with the tap semantics plain. Pass runtime/repo/worktree/ticket "
-        "(optional) so the card shows where the ask comes from. " + CARD_COPY_RULE
+        "(optional) so the card shows where the ask comes from. "
+        + CARD_COPY_RULE + " " + DECISION_CLASS_RULE
     ),
 }
 
@@ -1254,6 +1265,8 @@ class Inbox:
             "and prints the answer: exit 0 answered, 3 expired or not "
             "answerable, 4 unknown. A session ending with an open card "
             "records the request_id and its continuation for the next run.\n"
+            + DECISION_CLASS_RULE
+            + "\n"
             "This credential creates and reads. It cannot answer a decision.\n"
             "update_request requires expected_version and bumps version.\n"
             "report_execution outcomes: accepted, rejected, completed, failed.\n"
@@ -1265,7 +1278,7 @@ class Inbox:
 
     def _ask_question(self, args: dict[str, Any], *, bearer: str | None) -> dict[str, Any]:
         self._require_create_bearer(bearer)
-        self._reject_unknown(args, ASK_ONLY | SHARED_CREATE | PROVENANCE)
+        self._reject_unknown(args, ASK_ONLY | SHARED_CREATE | PROVENANCE | DECISION_CLASS_FIELDS)
         self._reject_keys(args, APPROVAL_ONLY)
         question = self._require_str(args, "question", required=True)
         choices = self._opt_choices(args)
@@ -1281,7 +1294,7 @@ class Inbox:
 
     def _request_approval(self, args: dict[str, Any], *, bearer: str | None) -> dict[str, Any]:
         self._require_create_bearer(bearer)
-        self._reject_unknown(args, APPROVAL_ONLY | SHARED_CREATE | PROVENANCE)
+        self._reject_unknown(args, APPROVAL_ONLY | SHARED_CREATE | PROVENANCE | DECISION_CLASS_FIELDS)
         self._reject_keys(args, ASK_ONLY)
         title = self._require_str(args, "title", required=True)
         return self._create_card(
@@ -1293,7 +1306,7 @@ class Inbox:
 
     def _request_feedback(self, args: dict[str, Any], *, bearer: str | None) -> dict[str, Any]:
         self._require_create_bearer(bearer)
-        self._reject_unknown(args, FEEDBACK_ONLY | SHARED_CREATE | {"wait_seconds"} | PROVENANCE)
+        self._reject_unknown(args, FEEDBACK_ONLY | SHARED_CREATE | {"wait_seconds"} | PROVENANCE | DECISION_CLASS_FIELDS)
         self._reject_keys(args, {"question", "context", "choices", "allow_freeform"})
         title = self._require_str(args, "title", required=True)
         return self._create_card(
@@ -1527,6 +1540,7 @@ class Inbox:
 
     def _create_card(self, *, kind: str, args: dict[str, Any], **fields: Any) -> dict[str, Any]:
         with self._lock:
+            decision_class = self._opt_decision_class(args)
             self._ensure_store()
             shared = self._opt_shared(args, require_external=True)
             external_id = shared["external_id"]
@@ -1550,6 +1564,7 @@ class Inbox:
                     expires_in_seconds=ttl,
                     expires_at=now + ttl,
                     created_at=now,
+                    decision_class=decision_class,
                     allow_freeform=allow_freeform,
                     **fields,
                     **{k: v for k, v in shared.items() if k != "external_id" and k != "wait_seconds"},
@@ -1647,6 +1662,7 @@ class Inbox:
             "status": self._status(card),
             "kind": card.kind,
             "read_with": "get_response",
+            "decision_class": card.decision_class,
             "copy_notes": copy_notes(
                 card.kind,
                 {
@@ -1681,6 +1697,7 @@ class Inbox:
             "execution_status": card.execution_status,
             "kind": card.kind,
             "pending": card.state == "open",
+            "decision_class": card.decision_class,
         }
 
     def _status(self, card: Card) -> str:
@@ -1890,6 +1907,14 @@ class Inbox:
         if key not in args or args[key] is None:
             return None
         return self._require_str(args, key)
+
+    def _opt_decision_class(self, args: Mapping[str, Any]) -> str | None:
+        raw = args.get("decision_class")
+        if raw is None:
+            return None
+        if not isinstance(raw, str) or raw not in DECISION_CLASSES:
+            raise InboxError("decision_class is invalid")
+        return raw
 
     def _opt_choices(self, args: Mapping[str, Any]) -> list[str]:
         raw = args.get("choices")

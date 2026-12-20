@@ -127,6 +127,48 @@ class TestPublishedContracts(unittest.TestCase):
         for tool in ("ask_question", "request_approval", "request_feedback", "update_request"):
             self.assertIn("runtime/repo/worktree/ticket", descriptors[tool])
 
+    def test_asking_tools_declare_decision_class(self) -> None:
+        schemas = {
+            item["name"]: item["inputSchema"]
+            for item in self._inbox().list_tool_descriptors()
+        }
+        asking = {"ask_question", "request_approval", "request_feedback"}
+        for tool in TOOL_NAMES:
+            properties = schemas[tool].get("properties", {})
+            if tool in asking:
+                self.assertEqual(
+                    properties.get("decision_class"),
+                    {
+                        "type": "string",
+                        "enum": ["authority", "irreversible", "reversible"],
+                    },
+                    tool,
+                )
+            else:
+                self.assertNotIn("decision_class", properties, tool)
+
+    def test_the_served_text_teaches_decision_class(self) -> None:
+        inbox = self._inbox()
+        how = inbox.call_tool("how_to_use", {}, bearer=CREATE)
+        self.assertIn("decision_class", how)
+        for value in ("reversible", "irreversible", "authority"):
+            self.assertIn(value, how)
+        descriptors = {
+            item["name"]: item["description"]
+            for item in inbox.list_tool_descriptors()
+        }
+        for tool in ("ask_question", "request_approval", "request_feedback"):
+            text = descriptors[tool]
+            self.assertIn("decision_class", text)
+            for value in ("reversible", "irreversible", "authority"):
+                self.assertIn(value, text)
+        text = (ROOT / "docs" / "tools.md").read_text(encoding="utf-8")
+        declared = text.split("## Declared class", 1)[1].split("\n## ", 1)[0]
+        self.assertIn("decision_class", declared)
+        for value in ("reversible", "irreversible", "authority"):
+            self.assertIn(value, declared)
+        self.assertEqual(sorted(_documented_tools()), sorted(TOOL_NAMES))
+
     def test_create_and_read_tools_name_the_background_waiter(self) -> None:
         # A session that asks and ends its turn must be told the
         # tracked waiter exists; wait_seconds is a bounded read on this call,
