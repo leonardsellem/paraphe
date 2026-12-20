@@ -360,6 +360,25 @@ class TestWaitCommand(_InboxHarness):
         self.assertEqual(card.context, "the release train")
         self.assertEqual(card.choices, ["Ship", "Hold"])
 
+    def test_ask_class_flag_reaches_the_card(self) -> None:
+        with self._env():
+            out = io.StringIO()
+            with contextlib.redirect_stdout(out):
+                code = cli_module.main(
+                    [
+                        "ask",
+                        "Publish the release?",
+                        "--external-id",
+                        "cli-class",
+                        "--class",
+                        "irreversible",
+                    ]
+                )
+        self.assertEqual(code, 0)
+        card = self._card("cli-class")
+        self.assertEqual(card.decision_class, "irreversible")
+        self.assertEqual(out.getvalue().strip(), card.request_id)
+
     def test_wait_exits_zero_with_the_answer_for_an_answered_card(self) -> None:
         created = self._ask("cli-answered")
         rid = created["request_id"]
