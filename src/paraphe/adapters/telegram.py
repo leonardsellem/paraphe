@@ -80,6 +80,9 @@ def _identity_line(payload: dict[str, Any]) -> str:
 def _kind_line(payload: dict[str, Any]) -> str:
     kind = str(payload.get("kind") or "")
     label = KIND_LABELS.get(kind, kind.capitalize())
+    decision_class = payload.get("decision_class")
+    if decision_class in ("irreversible", "authority"):
+        label = f"{label} · [{_escape(decision_class)}]"
     risk = payload.get("risk")
     if risk in ("high", "critical"):
         label = f"{label} · risk {_escape(risk)}"
@@ -264,6 +267,8 @@ def _row_meta(card: Any) -> str:
     )
     if origin:
         parts.append(_escape(origin))
+    if getattr(card, "decision_class", None) in ("irreversible", "authority"):
+        parts.append(f"[{_escape(card.decision_class)}]")
     if card.priority and card.priority != "normal":
         parts.append(f"priority {_escape(card.priority)}")
     if card.risk and card.risk != "medium":

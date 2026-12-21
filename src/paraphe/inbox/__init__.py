@@ -111,7 +111,7 @@ UPDATE_FIELDS = frozenset(
 )
 RISK_VALUES = frozenset({"low", "medium", "high", "critical"})
 PRIORITY_VALUES = frozenset({"low", "normal", "high", "urgent"})
-DECISION_CLASSES = frozenset({"reversible", "irreversible", "authority"})
+DECISION_CLASSES = frozenset({"irreversible", "authority"})
 DECISION_CLASS_FIELDS = frozenset({"decision_class"})
 REPORT_OUTCOMES = frozenset({"accepted", "rejected", "completed", "failed"})
 CANCEL_REASONS = frozenset({"cancelled", "resolved_elsewhere"})
@@ -201,8 +201,8 @@ def _schema(fields: set[str] | frozenset[str], required: list[str] | None = None
 
 TOOL_SCHEMAS = {
     "how_to_use": _schema(set()),
-    "ask_question": _schema(ASK_ONLY | SHARED_CREATE | PROVENANCE | DECISION_CLASS_FIELDS, ["question"]),
-    "request_approval": _schema(APPROVAL_ONLY | SHARED_CREATE | PROVENANCE | DECISION_CLASS_FIELDS, ["title"]),
+    "ask_question": _schema(ASK_ONLY | SHARED_CREATE | PROVENANCE | DECISION_CLASS_FIELDS, ["question", "decision_class"]),
+    "request_approval": _schema(APPROVAL_ONLY | SHARED_CREATE | PROVENANCE | DECISION_CLASS_FIELDS, ["title", "decision_class"]),
     "get_response": {
         **_schema({"request_id", "external_id", "wait_seconds"}),
         "oneOf": [{"required": ["request_id"]}, {"required": ["external_id"]}],
@@ -214,7 +214,7 @@ TOOL_SCHEMAS = {
     "update_request": _schema(UPDATE_FIELDS, ["request_id", "expected_version"]),
     "cancel_request": _schema({"request_id", "reason"}, ["request_id"]),
     "notify_user": _schema(NOTIFY_FIELDS | SHARED_CREATE, ["title"]),
-    "request_feedback": _schema(FEEDBACK_ONLY | SHARED_CREATE | PROVENANCE | DECISION_CLASS_FIELDS, ["title"]),
+    "request_feedback": _schema(FEEDBACK_ONLY | SHARED_CREATE | PROVENANCE | DECISION_CLASS_FIELDS, ["title", "decision_class"]),
 }
 
 # The served text: what a client that reads only `tools/list` learns. The
@@ -234,9 +234,9 @@ COPY_NOTES_LINE = (
     "passed; otherwise fix the wording on your next card."
 )
 DECISION_CLASS_RULE = (
-    "Declare decision_class (reversible, irreversible or authority): only "
-    "irreversible or authority lets a card hold a blocked stop; a reversible "
-    "fork goes to the Plannotator Inbox."
+    "Declare decision_class (irreversible or authority, required): Paraphe "
+    "accepts only irreversible or authority asks; a reversible fork is refused "
+    "and goes to the Plannotator Inbox."
 )
 TOOL_DESCRIPTIONS = {
     "how_to_use": (
@@ -1540,7 +1540,7 @@ class Inbox:
 
     def _create_card(self, *, kind: str, args: dict[str, Any], **fields: Any) -> dict[str, Any]:
         with self._lock:
-            decision_class = self._opt_decision_class(args)
+            decision_class = self._require_decision_class(args)
             self._ensure_store()
             shared = self._opt_shared(args, require_external=True)
             external_id = shared["external_id"]
@@ -1812,6 +1812,7 @@ class Inbox:
             "prohibitions": list(card.prohibitions),
             "links": list(card.links),
             "agent_name": card.agent_name,
+            "decision_class": card.decision_class,
             "risk": card.risk,
             "expires_at": card.expires_at,
             "runtime": card.runtime,
@@ -1908,10 +1909,18 @@ class Inbox:
             return None
         return self._require_str(args, key)
 
-    def _opt_decision_class(self, args: Mapping[str, Any]) -> str | None:
+    def _require_decision_class(self, args: Mapping[str, Any]) -> str:
         raw = args.get("decision_class")
         if raw is None:
-            return None
+            raise InboxError(
+                "decision_class is required (irreversible or authority; "
+                "route reversible forks to the Plannotator Inbox)"
+            )
+        if raw == "reversible":
+            raise InboxError(
+                "decision_class reversible is not accepted on Paraphe: "
+                "route reversible forks to the Plannotator Inbox"
+            )
         if not isinstance(raw, str) or raw not in DECISION_CLASSES:
             raise InboxError("decision_class is invalid")
         return raw

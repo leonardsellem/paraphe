@@ -134,6 +134,7 @@ class TestCopyNotes(unittest.TestCase):
                 {
                     "question": "PROJ-123 : trancher la sauvegarde",
                     "external_id": "junk-1",
+                    "decision_class": "irreversible",
                     "choices": ["Oui", "Non"],
                 },
                 bearer=BEARER,
@@ -159,6 +160,7 @@ class TestCopyNotes(unittest.TestCase):
             junk = {
                 "title": "Approuver la fusion de la PR 825 (UPX-1806)",
                 "external_id": "dup-update-1",
+                "decision_class": "authority",
                 "details": "La compilation 463641f3 est prête.",
             }
             first = inbox.call_tool("request_approval", junk, bearer=BEARER)

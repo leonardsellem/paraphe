@@ -38,7 +38,7 @@ paraphe ask QUESTION [options]      create a card and print the request id
   --context TEXT      extra context for the owner
   --choice TEXT       one choice (repeatable, up to 4)
   --external-id ID    the caller's stable key (default: generated)
-  --class VALUE       decision_class: reversible, irreversible or authority
+  --class VALUE       decision_class: irreversible or authority (required)
   --agent-name NAME   which agent asks
   --url URL           service endpoint (default: PARAPHE_MCP_URL, then
                       http://PARAPHE_MCP_HOST:PARAPHE_MCP_PORT/mcp)

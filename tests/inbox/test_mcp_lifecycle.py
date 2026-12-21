@@ -137,11 +137,21 @@ class TestMcpLifecycle(unittest.TestCase):
         return inbox
 
     def _ask(self, **fields: object) -> dict:
-        args = {"question": "Ship the cut?", "external_id": "ext-ask-1", **fields}
+        args = {
+            "question": "Ship the cut?",
+            "external_id": "ext-ask-1",
+            "decision_class": "irreversible",
+            **fields,
+        }
         return self.inbox.call_tool("ask_question", args, bearer=BEARER)
 
     def _approve(self, **fields: object) -> dict:
-        args = {"title": "Merge the PR", "external_id": "ext-appr-1", **fields}
+        args = {
+            "title": "Merge the PR",
+            "external_id": "ext-appr-1",
+            "decision_class": "authority",
+            **fields,
+        }
         return self.inbox.call_tool("request_approval", args, bearer=BEARER)
 
     def test_tools_list_returns_exactly_twelve_names(self) -> None:
@@ -179,7 +189,7 @@ class TestMcpLifecycle(unittest.TestCase):
             barrier.wait(timeout=5)
             return self.inbox.call_tool(
                 "ask_question",
-                {"question": "Ship the cut?", "external_id": "concurrent-dup"},
+                {"decision_class": "irreversible", "question": "Ship the cut?", "external_id": "concurrent-dup"},
                 bearer=BEARER,
             )
 
@@ -201,7 +211,7 @@ class TestMcpLifecycle(unittest.TestCase):
         with self.assertRaises(InboxError):
             self.inbox.call_tool(
                 "request_approval",
-                {
+                {"decision_class": "authority",
                     "title": "Merge",
                     "question": "also a question",
                     "external_id": "mix-1",
@@ -211,7 +221,7 @@ class TestMcpLifecycle(unittest.TestCase):
         with self.assertRaises(InboxError):
             self.inbox.call_tool(
                 "ask_question",
-                {
+                {"decision_class": "irreversible",
                     "question": "Ship?",
                     "details": "approval body",
                     "external_id": "mix-2",
@@ -294,7 +304,7 @@ class TestMcpLifecycle(unittest.TestCase):
         with self.assertRaises(InboxError):
             self.inbox.call_tool(
                 "ask_question",
-                {"question": "Ship?", "external_id": "no-bearer"},
+                {"decision_class": "irreversible", "question": "Ship?", "external_id": "no-bearer"},
             )
 
     def test_rule_key_on_create_is_accepted_and_ignored(self) -> None:
@@ -467,7 +477,7 @@ class TestMcpLifecycle(unittest.TestCase):
         self.assertIn("ask_question", guide)
         created = self.inbox.call_tool(
             "request_feedback",
-            {"title": "Draft", "external_id": "fb-1"},
+            {"decision_class": "authority", "title": "Draft", "external_id": "fb-1"},
             bearer=BEARER,
         )
         self.assertEqual(created["kind"], "feedback")
@@ -580,7 +590,7 @@ class TestMcpLifecycle(unittest.TestCase):
     def test_decision_class_is_stored_and_served(self) -> None:
         created: list[tuple[dict, str]] = []
         for tool in ("ask_question", "request_approval", "request_feedback"):
-            for value in ("reversible", "irreversible", "authority"):
+            for value in ("irreversible", "authority"):
                 external_id = f"class-{tool}-{value}"
                 args: dict[str, object] = {
                     ("question" if tool == "ask_question" else "title"): "Ship the cut?",
@@ -609,17 +619,55 @@ class TestMcpLifecycle(unittest.TestCase):
             )
             self.assertEqual(reread["decision_class"], value)
 
-    def test_decision_class_absent_is_served_null(self) -> None:
-        ack = self._ask(external_id="class-absent")
-        self.assertIsNone(ack["decision_class"])
-        rid = ack["request_id"]
-        by_id = self.inbox.call_tool("get_response", {"request_id": rid})
-        self.assertIsNone(by_id["decision_class"])
-        pending = self.inbox.call_tool("list_pending", {})
-        self.assertEqual([item["decision_class"] for item in pending], [None])
+    def test_decision_class_missing_null_or_reversible_is_refused(self) -> None:
+        self.assertEqual(self.inbox.call_tool("list_pending", {}), [])
+        self.assertEqual(len(self.notifier.sent), 0)
+        for tool in ("ask_question", "request_approval", "request_feedback"):
+            key = "question" if tool == "ask_question" else "title"
+            with self.subTest(tool=tool, case="missing"):
+                with self.assertRaisesRegex(InboxError, "decision_class is required.*Plannotator Inbox"):
+                    self.inbox.call_tool(tool, {key: "Ship?", "external_id": f"miss-{tool}"}, bearer=BEARER)
+            with self.subTest(tool=tool, case="null"):
+                with self.assertRaisesRegex(InboxError, "decision_class is required.*Plannotator Inbox"):
+                    self.inbox.call_tool(
+                        tool,
+                        {key: "Ship?", "external_id": f"null-{tool}", "decision_class": None},
+                        bearer=BEARER,
+                    )
+            with self.subTest(tool=tool, case="reversible"):
+                with self.assertRaisesRegex(InboxError, "reversible.*Plannotator Inbox"):
+                    self.inbox.call_tool(
+                        tool,
+                        {key: "Ship?", "external_id": f"rev-{tool}", "decision_class": "reversible"},
+                        bearer=BEARER,
+                    )
+        self.assertEqual(self.inbox.call_tool("list_pending", {}), [])
+        self.assertEqual(len(self.notifier.sent), 0)
+
+    def test_legacy_stored_card_without_decision_class_loads_null(self) -> None:
+        from paraphe.inbox.store import Store
+
+        store = Store(self.store_path)
+        store.open()
+        try:
+            store.save_card({
+                "request_id": "11111111-1111-4111-8111-111111111111",
+                "kind": "question",
+                "version": 1,
+                "external_id": "legacy-no-class",
+                "state": "open",
+                "question": "Legacy?",
+                "expires_in_seconds": 14400,
+                "expires_at": self.clock() + 14400,
+                "created_at": self.clock(),
+            })
+        finally:
+            store.close()
         restarted = self._new_inbox()
-        reread = restarted.call_tool("get_response", {"request_id": rid})
-        self.assertIsNone(reread["decision_class"])
+        got = restarted.call_tool("get_response", {"request_id": "11111111-1111-4111-8111-111111111111"})
+        self.assertIsNone(got["decision_class"])
+        pending = restarted.call_tool("list_pending", {})
+        self.assertEqual([item["decision_class"] for item in pending], [None])
 
     def test_decision_class_invalid_creates_nothing(self) -> None:
         self.assertEqual(self.inbox.call_tool("list_pending", {}), [])
@@ -636,16 +684,10 @@ class TestMcpLifecycle(unittest.TestCase):
                         self.inbox.call_tool(tool, args, bearer=BEARER)
         self.assertEqual(self.inbox.call_tool("list_pending", {}), [])
         self.assertEqual(len(self.notifier.sent), 0)
-        explicit_null = self.inbox.call_tool(
-            "ask_question",
-            {"question": "Ship?", "external_id": "class-null", "decision_class": None},
-            bearer=BEARER,
-        )
-        self.assertIsNone(explicit_null["decision_class"])
 
     def test_duplicate_create_serves_the_stored_class(self) -> None:
         first = self._ask(external_id="class-dup", decision_class="irreversible")
-        again = self._ask(external_id="class-dup", decision_class="reversible")
+        again = self._ask(external_id="class-dup", decision_class="authority")
         self.assertTrue(again["duplicate"])
         self.assertEqual(again["request_id"], first["request_id"])
         self.assertEqual(again["decision_class"], "irreversible")
@@ -660,7 +702,7 @@ class TestMcpLifecycle(unittest.TestCase):
                 {
                     "title": "Status",
                     "external_id": "notify-class",
-                    "decision_class": "reversible",
+                    "decision_class": "authority",
                 },
                 bearer=BEARER,
             )
@@ -676,26 +718,29 @@ class TestMcpLifecycle(unittest.TestCase):
             )
         self.assertEqual(len(self.notifier.sent), 1)
 
-    def test_phone_payload_and_render_ignore_decision_class(self) -> None:
+    def test_phone_payload_and_render_show_decision_class(self) -> None:
         from paraphe.adapters.telegram import render_card
 
-        declared = self._ask(external_id="class-phone-declared", decision_class="irreversible")
-        plain = self._ask(external_id="class-phone-plain")
+        irrev = self._ask(external_id="class-phone-irrev", decision_class="irreversible")
+        auth = self._approve(external_id="class-phone-auth", decision_class="authority")
         self.assertEqual(len(self.notifier.sent), 2)
         first, second = self.notifier.sent
         expected_keys = {
             "request_id", "version", "kind", "title", "details", "choices",
             "choice_notes", "recommendation", "consequence", "prohibitions",
-            "links", "agent_name", "risk", "expires_at", "runtime", "repo",
-            "worktree", "ticket",
+            "links", "agent_name", "decision_class", "risk", "expires_at",
+            "runtime", "repo", "worktree", "ticket",
         }
         for payload in (first, second):
             self.assertEqual(set(payload), expected_keys)
-            self.assertNotIn("decision_class", payload)
-        self.assertEqual(first["request_id"], declared["request_id"])
-        self.assertEqual(second["request_id"], plain["request_id"])
-        swapped = dict(second, request_id=first["request_id"])
-        self.assertEqual(render_card(first), render_card(swapped))
+        self.assertEqual(first["request_id"], irrev["request_id"])
+        self.assertEqual(first["decision_class"], "irreversible")
+        self.assertEqual(second["request_id"], auth["request_id"])
+        self.assertEqual(second["decision_class"], "authority")
+        self.assertIn("Question · [irreversible]", render_card(first))
+        self.assertIn("Approval · [authority]", render_card(second))
+        legacy_payload = dict(first, decision_class=None)
+        self.assertNotIn("[irreversible]", render_card(legacy_payload))
 
     def test_http_tools_list_exposes_inventory_schemas(self) -> None:
         handle = self.inbox.serve(host="127.0.0.1", port=0)
@@ -919,7 +964,7 @@ class TestMcpLifecycle(unittest.TestCase):
         restarted = self._new_inbox(notifier=restarted_notifier)
         again = restarted.call_tool(
             "ask_question",
-            {"question": "Ship the cut?", "external_id": "notify-once"},
+            {"decision_class": "irreversible", "question": "Ship the cut?", "external_id": "notify-once"},
             bearer=BEARER,
         )
         self.assertEqual(again["request_id"], rid)
@@ -941,7 +986,7 @@ class TestMcpLifecycle(unittest.TestCase):
         restarted = self._new_inbox(notifier=restarted_notifier)
         retry = restarted.call_tool(
             "ask_question",
-            {"question": "Ship the cut?", "external_id": "lost-owner"},
+            {"decision_class": "irreversible", "question": "Ship the cut?", "external_id": "lost-owner"},
             bearer=BEARER,
         )
         self.assertTrue(retry.get("duplicate"))
@@ -980,7 +1025,7 @@ class TestMcpLifecycle(unittest.TestCase):
         restarted = self._new_inbox(notifier=notifier)
         retry = restarted.call_tool(
             "ask_question",
-            {"question": "Ship the cut?", "external_id": "legacy-ext"},
+            {"decision_class": "irreversible", "question": "Ship the cut?", "external_id": "legacy-ext"},
             bearer=BEARER,
         )
         self.assertEqual(retry["request_id"], "legacy-rid")
@@ -1008,7 +1053,7 @@ class TestMcpLifecycle(unittest.TestCase):
         with self.assertRaises(TypeError):
             broken.call_tool(
                 "ask_question",
-                {"question": "Ship the cut?", "external_id": "prefix-a"},
+                {"decision_class": "irreversible", "question": "Ship the cut?", "external_id": "prefix-a"},
                 bearer=BEARER,
             )
 
@@ -1043,14 +1088,14 @@ class TestMcpLifecycle(unittest.TestCase):
         restarted = self._new_inbox(notifier=restarted_notifier)
         retry = restarted.call_tool(
             "ask_question",
-            {"question": "Ship the cut?", "external_id": "after-accept-restart"},
+            {"decision_class": "irreversible", "question": "Ship the cut?", "external_id": "after-accept-restart"},
             bearer=BEARER,
         )
         self.assertTrue(retry.get("duplicate"))
         self.assertEqual(len(restarted_notifier.sent), 0)
         again = restarted.call_tool(
             "ask_question",
-            {"question": "Ship the cut?", "external_id": "after-accept-restart"},
+            {"decision_class": "irreversible", "question": "Ship the cut?", "external_id": "after-accept-restart"},
             bearer=BEARER,
         )
         self.assertTrue(again.get("duplicate"))

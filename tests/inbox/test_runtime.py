@@ -326,7 +326,7 @@ class TestRuntime(unittest.TestCase):
 
         created = runtime.inbox.call_tool(
             "request_approval",
-            {
+            {"decision_class": "authority",
                 "title": "Ship the private runtime?",
                 "details": "One process, one store.",
                 "external_id": "runtime-start",
@@ -520,7 +520,7 @@ class TestRuntime(unittest.TestCase):
         self.assertRegex(output.getvalue(), r"reconcile failed.*RuntimeError.*elapsed=")
         self.assertNotIn("test-secret", output.getvalue())
         self.assertNotIn("card-private-content", output.getvalue())
-        created = runtime.inbox.call_tool("request_approval", {
+        created = runtime.inbox.call_tool("request_approval", {"decision_class": "authority",
             "title": "Closed before restart", "external_id": "closed-strip",
         }, bearer="test-mcp-bearer")
         runtime.inbox.record_tap(created["request_id"], choice="Approve")
@@ -582,7 +582,7 @@ class TestRuntime(unittest.TestCase):
                     "title": "Bootstrap pending", "external_id": "status-pending",
                 }, bearer="test-mcp-bearer")
             self.assertNotIn("status-pending", runtime.inbox._notify_external_ids)
-            created = runtime.inbox.call_tool("request_approval", {
+            created = runtime.inbox.call_tool("request_approval", {"decision_class": "authority",
                 "title": "Deferred decision", "external_id": "bootstrap-deferred",
             }, bearer="test-mcp-bearer")
             self.assertEqual(api.messages, [])
@@ -617,7 +617,7 @@ class TestRuntime(unittest.TestCase):
             runtime = runtime_module.Runtime.start(environ=self.environ)
         self.addCleanup(runtime.close)
         with mock.patch.object(runtime.inbox, "_notify_owner"):
-            created = runtime.inbox.call_tool("request_approval", {
+            created = runtime.inbox.call_tool("request_approval", {"decision_class": "authority",
                 "title": "Pending delivery", "external_id": "reconcile-read",
             }, bearer="test-mcp-bearer")
         pending, release = threading.Event(), threading.Event()
@@ -1043,7 +1043,7 @@ class TestRuntime(unittest.TestCase):
         self.assertLessEqual(module.NAVIGATOR_TICK_SECONDS, 1)
         runtime.inbox.call_tool(
             "request_approval",
-            {"title": "First", "external_id": "navigator-worker-1"},
+            {"decision_class": "authority", "title": "First", "external_id": "navigator-worker-1"},
             bearer="test-mcp-bearer",
         )
         assert runtime.telegram is not None
@@ -1062,7 +1062,7 @@ class TestRuntime(unittest.TestCase):
         try:
             runtime.inbox.call_tool(
                 "request_approval",
-                {"title": "Second", "external_id": "navigator-worker-2"},
+                {"decision_class": "authority", "title": "Second", "external_id": "navigator-worker-2"},
                 bearer="test-mcp-bearer",
             )
             deadline = time.monotonic() + 5

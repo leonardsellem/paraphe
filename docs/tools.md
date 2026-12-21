@@ -108,13 +108,14 @@ and does not print `prohibitions` at all.
 
 ## Declared class
 
-`decision_class` is optional on `ask_question`, `request_approval` and
-`request_feedback`, and defaults to `null` when absent. It declares the kind
-of decision the card asks: `reversible`, `irreversible` or `authority`. Only
-`irreversible` or `authority` lets a card hold a blocked stop; a reversible
-fork goes to the Plannotator Inbox. `notify_user` and `update_request` refuse
-the field with `unknown parameter`, and the phone card's rendering does not
-change.
+`decision_class` is **required** on `ask_question`, `request_approval` and
+`request_feedback`, and accepts only `irreversible` or `authority`. Omitting it,
+passing `null`, or declaring `reversible` is refused before any card or
+notification exists — route reversible forks to the Plannotator Inbox. Legacy
+rows stored before this field existed still read back `null`. `notify_user` and
+`update_request` refuse the field with `unknown parameter`. On Telegram, the
+declared class renders as `[irreversible]` or `[authority]` on the card kind
+line and in pending-list rows.
 
 ## Provenance
 

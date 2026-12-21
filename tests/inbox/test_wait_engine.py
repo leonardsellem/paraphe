@@ -70,7 +70,12 @@ class _InboxHarness(unittest.TestCase):
         return inbox
 
     def _ask(self, external_id: str, **fields: object) -> dict:
-        args = {"question": "Ship the cut?", "external_id": external_id, **fields}
+        args = {
+            "question": "Ship the cut?",
+            "external_id": external_id,
+            "decision_class": "irreversible",
+            **fields,
+        }
         return self.inbox.call_tool("ask_question", args, bearer=BEARER)
 
     def _await_card(self, external_id: str, timeout: float = 2.0) -> str:
@@ -242,7 +247,8 @@ class TestWaitHttpSurface(_InboxHarness):
 
     def _create(self, external_id: str) -> str:
         created = self._call_tool(
-            "ask_question", {"question": "Ready?", "external_id": external_id}
+            "ask_question",
+            {"question": "Ready?", "external_id": external_id, "decision_class": "irreversible"},
         )
         return created["request_id"]
 
@@ -344,6 +350,8 @@ class TestWaitCommand(_InboxHarness):
                         "Ship the cut?",
                         "--external-id",
                         "cli-1",
+                        "--class",
+                        "irreversible",
                         "--context",
                         "the release train",
                         "--choice",
@@ -447,7 +455,9 @@ class TestWaitCommand(_InboxHarness):
             os.environ.pop("PARAPHE_MCP_CREATE_BEARER", None)
             out = io.StringIO()
             with contextlib.redirect_stdout(out):
-                code = cli_module.main(["ask", "From the config?", "--external-id", "cli-2"])
+                code = cli_module.main(
+                    ["ask", "From the config?", "--external-id", "cli-2", "--class", "irreversible"]
+                )
         self.assertEqual(code, 0)
         self.assertEqual(out.getvalue().strip(), self._card("cli-2").request_id)
 

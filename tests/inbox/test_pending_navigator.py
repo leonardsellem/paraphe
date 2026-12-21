@@ -164,7 +164,7 @@ class NavigatorCase(unittest.TestCase):
     # --- helpers ---------------------------------------------------------
 
     def create(self, title: str = "Cut over?", **fields):
-        args = {"title": title, "external_id": f"card-{uuid4()}"}
+        args = {"title": title, "external_id": f"card-{uuid4()}", "decision_class": "authority"}
         args.update(fields)
         return self.inbox.call_tool("request_approval", args, bearer=BEARER)
 
@@ -177,7 +177,7 @@ class NavigatorCase(unittest.TestCase):
         return cards
 
     def ask(self, question: str, **fields):
-        args = {"question": question, "external_id": f"ask-{uuid4()}"}
+        args = {"question": question, "external_id": f"ask-{uuid4()}", "decision_class": "irreversible"}
         args.update(fields)
         return self.inbox.call_tool("ask_question", args, bearer=BEARER)
 
@@ -657,7 +657,7 @@ class TestPendingList(NavigatorCase):
         text = self.screen()
         self.assertIn("Pending: 2", text)
         self.assertIn("1. <b>Cut over?</b>", text)
-        self.assertIn("2. <b>Ship it?</b> — Hermes · paraphe · risk high", text)
+        self.assertIn("2. <b>Ship it?</b> — Hermes · paraphe · [authority] · risk high", text)
 
     def test_paging_reaches_every_card_once(self):
         cards = self.create_many(10)

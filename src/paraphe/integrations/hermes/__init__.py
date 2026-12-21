@@ -415,6 +415,7 @@ def _present(request: Any, *, ctx: Any, sleep: Callable[[float], None],
     card = {
         "title": title,
         "details": _details(command, description, origin, work),
+        "decision_class": "authority",
         "risk": _risk(request.pattern_key, command, description),
         "consequence": ("Approve = la commande s'exécute UNE seule fois dans cette session, puis l'agent reprend son travail. "
                         "Deny = rien ne s'exécute ; l'agent est bloqué et doit passer par une autre voie."),
