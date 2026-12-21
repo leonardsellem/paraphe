@@ -56,7 +56,7 @@ class TestTapClaims(unittest.TestCase):
     def _create(self) -> dict:
         return self.inbox.call_tool(
             "request_approval",
-            {"title": "Cut over?", "external_id": "claim-1", "expires_in_seconds": 900},
+            {"decision_class": "authority", "title": "Cut over?", "external_id": "claim-1", "expires_in_seconds": 900},
             bearer=BEARER,
         )
 
@@ -90,7 +90,7 @@ class TestTapClaims(unittest.TestCase):
     def test_expired_cancelled_and_already_tapped_refuse(self) -> None:
         expired = self.inbox.call_tool(
             "request_approval",
-            {"title": "Expire", "external_id": "claim-expired", "expires_in_seconds": 900},
+            {"decision_class": "authority", "title": "Expire", "external_id": "claim-expired", "expires_in_seconds": 900},
             bearer=BEARER,
         )
         self.clock.now += 901
@@ -108,7 +108,7 @@ class TestTapClaims(unittest.TestCase):
 
         cancelled = self.inbox.call_tool(
             "request_approval",
-            {"title": "Cancel", "external_id": "claim-cancel", "expires_in_seconds": 900},
+            {"decision_class": "authority", "title": "Cancel", "external_id": "claim-cancel", "expires_in_seconds": 900},
             bearer=BEARER,
         )
         self.inbox.call_tool("cancel_request", {"request_id": cancelled["request_id"]})
@@ -123,7 +123,7 @@ class TestTapClaims(unittest.TestCase):
 
         tapped = self.inbox.call_tool(
             "request_approval",
-            {"title": "Twice", "external_id": "claim-tapped", "expires_in_seconds": 900},
+            {"decision_class": "authority", "title": "Twice", "external_id": "claim-tapped", "expires_in_seconds": 900},
             bearer=BEARER,
         )
         self.inbox.claim(

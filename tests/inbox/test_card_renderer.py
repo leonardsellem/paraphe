@@ -102,6 +102,16 @@ class TestCardRenderer(unittest.TestCase):
         # deterministic: a second render is identical
         self.assertEqual(render_card(full_card()), render_card(full_card()))
 
+    def test_kind_line_renders_declared_decision_class(self) -> None:
+        irrev = render_card(
+            {"kind": "question", "title": "Drop table?", "decision_class": "irreversible", "expires_at": EXPIRES_AT}
+        )
+        self.assertEqual(irrev.split("\n", 1)[0], "Question · [irreversible]")
+        auth = render_card({**full_card(), "decision_class": "authority"})
+        self.assertIn("Approval · [authority] · risk high", auth)
+        legacy = render_card({"kind": "question", "title": "Old?", "decision_class": None, "expires_at": EXPIRES_AT})
+        self.assertEqual(legacy.split("\n", 1)[0], "Question")
+
     def test_identity_line_renders_present_fields_in_order_and_invents_nothing(self) -> None:
         base = {"kind": "question", "title": "Ready?", "expires_at": EXPIRES_AT}
 

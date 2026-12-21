@@ -55,7 +55,12 @@ class TestPublishedContracts(unittest.TestCase):
         inbox = self._inbox()
         created = inbox.call_tool(
             "ask_question",
-            {"question": "Ready?", "external_id": "origin", "source_thread": "desktop:abc"},
+            {
+                "question": "Ready?",
+                "external_id": "origin",
+                "source_thread": "desktop:abc",
+                "decision_class": "irreversible",
+            },
             bearer=CREATE,
         )
         stored = inbox._cards[created["request_id"]]
@@ -135,15 +140,17 @@ class TestPublishedContracts(unittest.TestCase):
         asking = {"ask_question", "request_approval", "request_feedback"}
         for tool in TOOL_NAMES:
             properties = schemas[tool].get("properties", {})
+            required = schemas[tool].get("required", [])
             if tool in asking:
                 self.assertEqual(
                     properties.get("decision_class"),
                     {
                         "type": "string",
-                        "enum": ["authority", "irreversible", "reversible"],
+                        "enum": ["authority", "irreversible"],
                     },
                     tool,
                 )
+                self.assertIn("decision_class", required, tool)
             else:
                 self.assertNotIn("decision_class", properties, tool)
 
@@ -243,6 +250,7 @@ class TestPublishedContracts(unittest.TestCase):
             {
                 "question": "Ready to deploy?",
                 "external_id": "render-identity-1",
+                "decision_class": "irreversible",
                 "agent_name": "Hermes",
                 "runtime": "Claude Code",
                 "repo": "paraphe",

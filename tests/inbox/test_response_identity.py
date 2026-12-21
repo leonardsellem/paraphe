@@ -51,7 +51,7 @@ class TestResponseIdentity(unittest.TestCase):
         return inbox
 
     def create(self):
-        return self.inbox.call_tool("ask_question", {
+        return self.inbox.call_tool("ask_question", {"decision_class": "irreversible",
             "question": "Proceed?", "external_id": "decision-1",
             "choices": ["Proceed", "Hold"],
         }, bearer=BEARER)
@@ -124,7 +124,7 @@ class TestResponseIdentity(unittest.TestCase):
         self.assertIn("get_response with external_id", self.inbox.call_tool("how_to_use", {}))
 
     def test_approval_reads_expose_the_effective_offered_choices(self):
-        created = self.inbox.call_tool("request_approval", {
+        created = self.inbox.call_tool("request_approval", {"decision_class": "authority",
             "title": "Proceed with the change?", "external_id": "approval-1",
         }, bearer=BEARER)
         rid = created["request_id"]
@@ -313,7 +313,7 @@ class TestResponseIdentity(unittest.TestCase):
     def test_created_at_is_additive_across_shared_envelopes(self):
         first = self.create()
         second = self.inbox.call_tool(
-            "ask_question", {"question": "Second?", "external_id": "decision-2"},
+            "ask_question", {"decision_class": "irreversible", "question": "Second?", "external_id": "decision-2"},
             bearer=BEARER,
         )
         stamp = "2023-11-14T22:13:20Z"
@@ -336,7 +336,7 @@ class TestResponseIdentity(unittest.TestCase):
             "kind": "question",
             "pending": True,
             "created_at": 1_700_000_000.0,
-            "decision_class": None,
+            "decision_class": "irreversible",
         }
         pending_second = {
             "request_id": second["request_id"],
@@ -351,7 +351,7 @@ class TestResponseIdentity(unittest.TestCase):
             "kind": "question",
             "pending": True,
             "created_at": 1_700_000_000.0,
-            "decision_class": None,
+            "decision_class": "irreversible",
         }
 
         by_id = self.inbox.call_tool("get_response", {"request_id": first["request_id"]})
@@ -362,15 +362,15 @@ class TestResponseIdentity(unittest.TestCase):
         # Two open cards keep the existing newest-first order.
         self.assertEqual(self.inbox.call_tool("list_pending", {}), [pending_second, pending_first])
         approval = self.inbox.call_tool(
-            "request_approval", {"title": "Proceed?", "external_id": "approval-1"},
+            "request_approval", {"decision_class": "authority", "title": "Proceed?", "external_id": "approval-1"},
             bearer=BEARER,
         )
         cancelled = self.inbox.call_tool(
-            "ask_question", {"question": "Cancel me?", "external_id": "cancel-1"},
+            "ask_question", {"decision_class": "irreversible", "question": "Cancel me?", "external_id": "cancel-1"},
             bearer=BEARER,
         )
         expired = self.inbox.call_tool(
-            "ask_question", {"question": "Expire me?", "external_id": "expire-1"},
+            "ask_question", {"decision_class": "irreversible", "question": "Expire me?", "external_id": "expire-1"},
             bearer=BEARER,
         )
         answered_approval = {
@@ -391,7 +391,7 @@ class TestResponseIdentity(unittest.TestCase):
             "kind": "approval",
             "pending": False,
             "created_at": 1_700_000_000.0,
-            "decision_class": None,
+            "decision_class": "authority",
         }
         reported_approval = dict(answered_approval, execution_status="completed")
         processed_approval = dict(
@@ -411,7 +411,7 @@ class TestResponseIdentity(unittest.TestCase):
             "kind": "question",
             "pending": False,
             "created_at": 1_700_000_000.0,
-            "decision_class": None,
+            "decision_class": "irreversible",
         }
         answered_first = {
             "request_id": first["request_id"],
@@ -431,7 +431,7 @@ class TestResponseIdentity(unittest.TestCase):
             "kind": "question",
             "pending": False,
             "created_at": 1_700_000_000.0,
-            "decision_class": None,
+            "decision_class": "irreversible",
         }
         processed_first = dict(
             answered_first, status="acknowledged", processed_at=stamp
@@ -449,7 +449,7 @@ class TestResponseIdentity(unittest.TestCase):
             "kind": "question",
             "pending": False,
             "created_at": 1_700_000_000.0,
-            "decision_class": None,
+            "decision_class": "irreversible",
         }
         self.assertEqual(
             self.inbox.claim(
@@ -523,7 +523,7 @@ class TestResponseIdentity(unittest.TestCase):
         self.assertEqual(parked["response"], immediate["response"])
 
         other = self.inbox.call_tool(
-            "ask_question", {"question": "Park?", "external_id": "park-2"}, bearer=BEARER
+            "ask_question", {"decision_class": "irreversible", "question": "Park?", "external_id": "park-2"}, bearer=BEARER
         )
         card = self.inbox._park(other["request_id"], 0.01)
         self.assertEqual(card.created_at, 1_700_000_000.0)

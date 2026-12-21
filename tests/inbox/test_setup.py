@@ -440,7 +440,7 @@ class TestSetup(unittest.TestCase):
         env = {"PARAPHE_STORE_PATH": str(store_path)}
         first = self._start(self._write_config(**self._credentials), environ=env)
         created = first.call_tool(
-            "ask_question", {"question": "Ready?", "external_id": "persist-1"}, bearer="test-mcp-bearer"
+            "ask_question", {"decision_class": "irreversible", "question": "Ready?", "external_id": "persist-1"}, bearer="test-mcp-bearer"
         )
         second = self._start(self._write_config(**self._credentials), environ=env)
         again = second.call_tool("get_response", {"request_id": created["request_id"]})
@@ -524,7 +524,7 @@ class TestSetup(unittest.TestCase):
         inbox.store_path = self.tmpdir / "inbox.sqlite"
         created = inbox.call_tool(
             "ask_question",
-            {"question": "Ready?", "external_id": "from-start"},
+            {"decision_class": "irreversible", "question": "Ready?", "external_id": "from-start"},
             bearer="test-mcp-bearer",
         )
         self.assertTrue(created["request_id"])
@@ -575,7 +575,7 @@ class TestAnswerPath(unittest.TestCase):
     def _card(self, external_id: str = "answer-1") -> dict:
         return self.inbox.call_tool(
             "ask_question",
-            {"question": "Ready?", "external_id": external_id, "choices": ["Yes", "No"]},
+            {"decision_class": "irreversible", "question": "Ready?", "external_id": external_id, "choices": ["Yes", "No"]},
             bearer=CREATE,
         )
 

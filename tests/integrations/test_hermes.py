@@ -323,6 +323,7 @@ class TestHermesTransport(unittest.TestCase):
                 req.timeout_seconds = timeout
                 self.assertEqual(ctx.present(req), "once")
                 card = [arguments for name, arguments in ctx.calls if name == "request_approval"][-1]
+                self.assertEqual(card["decision_class"], "authority")
                 self.assertEqual(card["expires_in_seconds"], expiry)
                 self.assertEqual(req.timeout_seconds, timeout)
                 self.assertEqual(card["external_id"], f"hermes-approval-{req.digest[:24]}")

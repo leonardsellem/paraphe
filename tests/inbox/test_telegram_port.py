@@ -156,7 +156,7 @@ class TestTelegramPort(unittest.TestCase):
     def _create(self) -> dict:
         return self.inbox.call_tool(
             "request_approval",
-            {"title": "Cut over?", "external_id": "tg-1", "expires_in_seconds": 900},
+            {"decision_class": "authority", "title": "Cut over?", "external_id": "tg-1", "expires_in_seconds": 900},
             bearer=BEARER,
         )
 
@@ -201,7 +201,7 @@ class TestTelegramPort(unittest.TestCase):
         for index, mode in enumerate(("http", "json", "success", "legacy")):
             with self.subTest(mode=mode):
                 self._use_api(FakeBotAPI())
-                created = self.inbox.call_tool("request_approval", {
+                created = self.inbox.call_tool("request_approval", {"decision_class": "authority",
                     "title": "Cleanup", "external_id": f"cleanup-{mode}",
                 }, bearer=BEARER)
                 request_id = created["request_id"]
@@ -313,7 +313,7 @@ class TestTelegramPort(unittest.TestCase):
         for change in ("answer", "version", "message", "chat", "open"):
             with self.subTest(change=change):
                 self._use_api(FakeBotAPI())
-                created = self.inbox.call_tool("request_approval", {
+                created = self.inbox.call_tool("request_approval", {"decision_class": "authority",
                     "title": "Cleanup race", "external_id": f"cleanup-race-{change}",
                 }, bearer=BEARER)
                 request_id = created["request_id"]
@@ -369,7 +369,7 @@ class TestTelegramPort(unittest.TestCase):
                 api = AcceptKeyboardThenUnknown()
                 self._use_api(api)
                 with self.assertRaises(TimeoutError):
-                    self.inbox.call_tool("request_approval", {
+                    self.inbox.call_tool("request_approval", {"decision_class": "authority",
                         "title": "Attach race", "external_id": f"attach-race-{newer}",
                     }, bearer=BEARER)
                 created = self.inbox.call_tool("get_response", {"external_id": f"attach-race-{newer}"})
@@ -476,7 +476,7 @@ class TestTelegramPort(unittest.TestCase):
                 "request_id": card["request_id"], "expected_version": 1,
                 "title": "Updated decision", "renotify": True,
             })
-            self.inbox.call_tool("request_approval", {
+            self.inbox.call_tool("request_approval", {"decision_class": "authority",
                 "title": "Created during reconcile", "external_id": "reconcile-new",
             }, bearer=BEARER)
 
@@ -598,7 +598,7 @@ class TestTelegramPort(unittest.TestCase):
         self.inbox._notifier = self.adapter
         created = self.inbox.call_tool(
             "ask_question",
-            {
+            {"decision_class": "irreversible",
                 "question": "Pick one",
                 "choices": [choice, "No"],
                 "external_id": "tg-long-choice",
@@ -632,7 +632,7 @@ class TestTelegramPort(unittest.TestCase):
         renotified = self.api.messages[-1]
         self.assertEqual(
             renotified["text"],
-            "Approval\n\n"
+            "Approval · [authority]\n\n"
             "<b>Cut over now?</b>\n\n"
             "The live state changed.\n\n"
             "<b>Recommended:</b> Approve\n\n"
@@ -901,13 +901,13 @@ class TestTelegramPort(unittest.TestCase):
         self.inbox._notifier = self.adapter
         cancelled = self.inbox.call_tool(
             "request_approval",
-            {"title": "Cancel", "external_id": "tg-cancel", "expires_in_seconds": 900},
+            {"decision_class": "authority", "title": "Cancel", "external_id": "tg-cancel", "expires_in_seconds": 900},
             bearer=BEARER,
         )
         self.inbox.call_tool("cancel_request", {"request_id": cancelled["request_id"]})
         expiring = self.inbox.call_tool(
             "request_approval",
-            {"title": "Expire", "external_id": "tg-expire", "expires_in_seconds": 900},
+            {"decision_class": "authority", "title": "Expire", "external_id": "tg-expire", "expires_in_seconds": 900},
             bearer=BEARER,
         )
         self.clock.now += 900
@@ -939,7 +939,7 @@ class TestTelegramPort(unittest.TestCase):
         with self.assertRaisesRegex(inbox_mod.InboxError, "card is not open"):
             self.inbox.call_tool(
                 "request_approval",
-                {
+                {"decision_class": "authority",
                     "title": "Cancel during attach",
                     "external_id": "tg-attach-cancel",
                     "expires_in_seconds": 900,
@@ -967,7 +967,7 @@ class TestTelegramPort(unittest.TestCase):
         with self.assertRaisesRegex(inbox_mod.InboxError, "card is not open"):
             self.inbox.call_tool(
                 "request_approval",
-                {
+                {"decision_class": "authority",
                     "title": "Expire during attach",
                     "external_id": "tg-attach-expire",
                     "expires_in_seconds": 900,
@@ -985,7 +985,7 @@ class TestTelegramPort(unittest.TestCase):
         self.inbox._notifier = self.adapter
         created = self.inbox.call_tool(
             "request_approval",
-            {"title": "Cancel", "external_id": "tg-update-cancel", "expires_in_seconds": 900},
+            {"decision_class": "authority", "title": "Cancel", "external_id": "tg-update-cancel", "expires_in_seconds": 900},
             bearer=BEARER,
         )
         self.inbox.call_tool(
@@ -1005,7 +1005,7 @@ class TestTelegramPort(unittest.TestCase):
         self.inbox._notifier = self.adapter
         created = self.inbox.call_tool(
             "request_approval",
-            {"title": "Expire", "external_id": "tg-update-expire", "expires_in_seconds": 900},
+            {"decision_class": "authority", "title": "Expire", "external_id": "tg-update-expire", "expires_in_seconds": 900},
             bearer=BEARER,
         )
         self.inbox.call_tool(
@@ -1026,7 +1026,7 @@ class TestTelegramPort(unittest.TestCase):
         self._use_api(FakeBotAPI())
         created = self.inbox.call_tool(
             "request_approval",
-            {"title": "Cancel", "external_id": "tg-renotify-cancel", "expires_in_seconds": 900},
+            {"decision_class": "authority", "title": "Cancel", "external_id": "tg-renotify-cancel", "expires_in_seconds": 900},
             bearer=BEARER,
         )
         self.inbox.call_tool(
@@ -1049,7 +1049,7 @@ class TestTelegramPort(unittest.TestCase):
         self._use_api(FakeBotAPI())
         created = self.inbox.call_tool(
             "request_approval",
-            {"title": "Expire", "external_id": "tg-renotify-expire", "expires_in_seconds": 900},
+            {"decision_class": "authority", "title": "Expire", "external_id": "tg-renotify-expire", "expires_in_seconds": 900},
             bearer=BEARER,
         )
         self.inbox.call_tool(
@@ -1151,7 +1151,7 @@ class TestTelegramPort(unittest.TestCase):
 
         other = self.inbox.call_tool(
             "request_approval",
-            {"title": "Cut over?", "external_id": "tg-2", "expires_in_seconds": 900},
+            {"decision_class": "authority", "title": "Cut over?", "external_id": "tg-2", "expires_in_seconds": 900},
             bearer=BEARER,
         )
         self.adapter.send(other, text="Cut over?")
@@ -1166,7 +1166,7 @@ class TestTelegramPort(unittest.TestCase):
     def test_callback_is_answered_on_success_and_refuse(self) -> None:
         created = self.inbox.call_tool(
             "request_approval",
-            {"title": "Cut over?", "external_id": "tg-ack", "expires_in_seconds": 900},
+            {"decision_class": "authority", "title": "Cut over?", "external_id": "tg-ack", "expires_in_seconds": 900},
             bearer=BEARER,
         )
         self.adapter.send(created, text="Cut over?")
@@ -1251,7 +1251,7 @@ class TestTelegramPort(unittest.TestCase):
         self.inbox._notifier = self.adapter
         created = self.inbox.call_tool(
             "request_approval",
-            {"title": "Cut over?", "external_id": "tg-restore", "expires_in_seconds": 900},
+            {"decision_class": "authority", "title": "Cut over?", "external_id": "tg-restore", "expires_in_seconds": 900},
             bearer=BEARER,
         )
         restarted, _adapter, api = self._restart()
@@ -1280,7 +1280,7 @@ class TestTelegramPort(unittest.TestCase):
         with self.assertRaises(NotifyRejected):
             self.inbox.call_tool(
                 "request_approval",
-                {"title": "Cut over?", "external_id": "tg-unsent", "expires_in_seconds": 900},
+                {"decision_class": "authority", "title": "Cut over?", "external_id": "tg-unsent", "expires_in_seconds": 900},
                 bearer=BEARER,
             )
         restarted, _adapter, api = self._restart()
@@ -1303,7 +1303,7 @@ class TestTelegramPort(unittest.TestCase):
         self._use_api(FakeBotAPI())
         retry = self.inbox.call_tool(
             "request_approval",
-            {"title": "Cut over?", "external_id": "tg-1", "expires_in_seconds": 900},
+            {"decision_class": "authority", "title": "Cut over?", "external_id": "tg-1", "expires_in_seconds": 900},
             bearer=BEARER,
         )
         self.assertTrue(retry["duplicate"])
@@ -1334,14 +1334,14 @@ class TestTelegramPort(unittest.TestCase):
         with self.assertRaises(TimeoutError):
             self.inbox.call_tool(
                 "request_approval",
-                {"title": "Cut over?", "external_id": "tg-unknown", "expires_in_seconds": 900},
+                {"decision_class": "authority", "title": "Cut over?", "external_id": "tg-unknown", "expires_in_seconds": 900},
                 bearer=BEARER,
             )
         self.assertEqual(len(ambiguous.messages), 1)
         restarted, _adapter, api = self._restart()
         retry = restarted.call_tool(
             "request_approval",
-            {"title": "Cut over?", "external_id": "tg-unknown", "expires_in_seconds": 900},
+            {"decision_class": "authority", "title": "Cut over?", "external_id": "tg-unknown", "expires_in_seconds": 900},
             bearer=BEARER,
         )
         self.assertTrue(retry["duplicate"])
@@ -1357,7 +1357,7 @@ class TestTelegramPort(unittest.TestCase):
         with self.assertRaises(TimeoutError):
             self.inbox.call_tool(
                 "request_approval",
-                {
+                {"decision_class": "authority",
                     "title": "Cut over?",
                     "external_id": "tg-keyboard-unknown",
                     "expires_in_seconds": 900,
@@ -1392,7 +1392,7 @@ class TestTelegramPort(unittest.TestCase):
             with self.assertRaises(OSError):
                 self.inbox.call_tool(
                     "request_approval",
-                    {
+                    {"decision_class": "authority",
                         "title": "Cut over?",
                         "external_id": "tg-identity-save",
                         "expires_in_seconds": 900,
@@ -1407,7 +1407,7 @@ class TestTelegramPort(unittest.TestCase):
         restarted, _adapter, api = self._restart()
         retry = restarted.call_tool(
             "request_approval",
-            {
+            {"decision_class": "authority",
                 "title": "Cut over?",
                 "external_id": "tg-identity-save",
                 "expires_in_seconds": 900,
@@ -1436,7 +1436,7 @@ class TestTelegramPort(unittest.TestCase):
             with self.assertRaises(OSError):
                 self.inbox.call_tool(
                     "request_approval",
-                    {
+                    {"decision_class": "authority",
                         "title": "Cut over?",
                         "external_id": "tg-keyboard-save",
                         "expires_in_seconds": 900,
@@ -1471,12 +1471,12 @@ class TestTelegramPort(unittest.TestCase):
         self.inbox._telegram = self.adapter
         first = self.inbox.call_tool(
             "request_approval",
-            {"title": "Cut over?", "external_id": "tg-accept", "expires_in_seconds": 900},
+            {"decision_class": "authority", "title": "Cut over?", "external_id": "tg-accept", "expires_in_seconds": 900},
             bearer=BEARER,
         )
         retry = self.inbox.call_tool(
             "request_approval",
-            {"title": "Cut over?", "external_id": "tg-accept", "expires_in_seconds": 900},
+            {"decision_class": "authority", "title": "Cut over?", "external_id": "tg-accept", "expires_in_seconds": 900},
             bearer=BEARER,
         )
         self.assertTrue(retry.get("duplicate"))
