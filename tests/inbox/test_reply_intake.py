@@ -89,7 +89,7 @@ class TestReplyIntake(unittest.TestCase):
     def _create(self, external_id: str = "reply-1") -> dict:
         return self.inbox.call_tool(
             "request_approval",
-            {"title": "Cut over?", "external_id": external_id, "expires_in_seconds": 900},
+            {"decision_class": "authority", "title": "Cut over?", "external_id": external_id, "expires_in_seconds": 900},
             bearer=BEARER,
         )
 

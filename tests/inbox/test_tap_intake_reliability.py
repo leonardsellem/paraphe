@@ -224,6 +224,8 @@ class Harness:
 
     def create(self, *, external_id: str, kind: str = "request_approval", **fields):
         args = {"external_id": external_id}
+        if kind != "notify_user":
+            args["decision_class"] = "irreversible" if kind == "ask_question" else "authority"
         if kind == "ask_question":
             args["question"] = fields.pop("question", "Ship it?")
         else:
@@ -1250,7 +1252,7 @@ class IntakeCase(unittest.TestCase):
             self.assertTrue(console.inbox.reconcile_notifications())
             created = console.inbox.call_tool(
                 "request_approval",
-                {"title": "Console card", "external_id": "console-card"},
+                {"decision_class": "authority", "title": "Console card", "external_id": "console-card"},
                 bearer=BEARER,
             )
             answer = console.inbox.claim(
