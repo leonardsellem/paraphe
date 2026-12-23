@@ -77,7 +77,7 @@ Required checks, by their exact check names:
 
 | Check name | Job in `.github/workflows/ci.yml` |
 |---|---|
-| `suite (python 3.11 on ubuntu-latest)` … `suite (python 3.13 on macos-latest)` (six) | `suite` (matrix) |
+| `suite (python 3.11 on ubuntu-latest)` … `suite (python 3.13 on ubuntu-latest)` (three) | `suite` (matrix) |
 | `the distribution installs and the command runs` | `distribution` |
 | `the container builds and reports ready` | `container` |
 | `the tracked tree carries no private term` | `private-terms` |
