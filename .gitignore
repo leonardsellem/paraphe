@@ -9,3 +9,6 @@ docs/plans/*.companion.md
 docs/plans/*.goal.txt
 # The OpenWiki run state exists only while a run is in flight — never tracked.
 openwiki/.run.json
+
+# Pi Roam per-place skill projection: installer-owned links, local state, never tracked.
+.pi/skills/
