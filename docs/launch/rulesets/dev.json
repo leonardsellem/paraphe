@@ -46,15 +46,6 @@
             "context": "suite (python 3.13 on ubuntu-latest)"
           },
           {
-            "context": "suite (python 3.11 on macos-latest)"
-          },
-          {
-            "context": "suite (python 3.12 on macos-latest)"
-          },
-          {
-            "context": "suite (python 3.13 on macos-latest)"
-          },
-          {
             "context": "the distribution installs and the command runs"
           },
           {

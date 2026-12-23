@@ -71,13 +71,13 @@ removes the automatic deletion regardless of who merges.
 | Block deletion | yes | yes |
 | Bypass actors | none | none |
 | Required approving reviews | 0 | 0 |
-| Required checks | 11 | 10 |
+| Required checks | 8 | 7 |
 
 Required checks, by their exact check names:
 
 | Check name | Job in `.github/workflows/ci.yml` |
 |---|---|
-| `suite (python 3.11 on ubuntu-latest)` … `suite (python 3.13 on macos-latest)` (six) | `suite` (matrix) |
+| `suite (python 3.11 on ubuntu-latest)` … `suite (python 3.13 on ubuntu-latest)` (three) | `suite` (matrix) |
 | `the distribution installs and the command runs` | `distribution` |
 | `the container builds and reports ready` | `container` |
 | `the tracked tree carries no private term` | `private-terms` |
@@ -116,7 +116,7 @@ side silently unhooks a required check: change both in the same commit.
   ```bash
   git fetch origin refs/pull/<number>/head:refs/heads/pr-<number>-head
   git push origin pr-<number>-head
-  # wait for the push run: all ten checks green
+  # wait for the push run: all seven checks green
   gh api -X DELETE repos/leonardsellem/paraphe/actions/runs/<fork-run-id>
   # merge the pull request, then: git push origin --delete pr-<number>-head
   ```
